@@ -45,6 +45,31 @@ class OrchestratorTests(unittest.TestCase):
         self.security.analyze.side_effect = execute("security")
         self.assertEqual(self.workflow.run("question"), report())
 
+    def test_progress_reports_completion_as_specialists_finish(self):
+        security_finished = threading.Event()
+        def technical(question, task):
+            self.assertTrue(security_finished.wait(timeout=2))
+            return analysis("technical")
+        self.technical.analyze.side_effect = technical
+        messages = []
+        def progress(completed, message):
+            messages.append((completed, message))
+            if message.startswith("Security specialist finished."):
+                security_finished.set()
+        self.assertEqual(self.workflow.run("question", progress=progress), report())
+        self.assertEqual([completed for completed, _ in messages], [0, 1, 2, 3, 3, 4])
+        self.assertIn("Security specialist finished.", messages[2][1])
+        self.assertIn("Technical specialist is still running.", messages[2][1])
+        self.assertIn("Technical specialist finished.", messages[3][1])
+        self.assertEqual(messages[-1], (4, "Report complete."))
+
+    def test_progress_does_not_claim_success_on_failure(self):
+        self.planner.plan.side_effect = TimeoutError("timeout")
+        messages = []
+        with self.assertRaises(TimeoutError):
+            self.workflow.run("question", progress=lambda count, message: messages.append((count, message)))
+        self.assertEqual(messages, [(0, "Planner is analyzing the question and assigning tasks.")])
+
     def test_empty_input_and_invalid_plan_stop_before_specialists(self):
         with self.assertRaises(ValueError):
             self.workflow.run(" ")
