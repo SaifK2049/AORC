@@ -25,7 +25,7 @@ aorc "We want to introduce an internal AI assistant for document review. What ri
 
 If the shell cannot find `aorc`, activate the project virtual environment (`source .venv/bin/activate`) or run `.venv/bin/aorc` from the project directory. Make sure you are running the current checkout rather than a different installed copy.
 
-The CLI shows the number of agent calls completed, the current stage, and elapsed time. While an agent is waiting, the status repeats every 10 seconds. The count reports completed work, not an estimate of remaining time; API retries may make a stage take longer. Progress is written to standard error; the final report is written to standard output, so you can save it with `aorc "Your question" > report.txt` and still see progress in the terminal.
+The CLI shows the number of agent calls completed, the current stage, and elapsed time. Each specialist is shown as starting, working, finished, or failed. Working means the specialist call is in progress; it does not expose progress inside the model. While an agent is waiting, the status repeats every 10 seconds. The count reports completed work, not an estimate of remaining time; API retries may make a stage take longer. Progress is written to standard error; the final report is written to standard output, so you can save it with `aorc "Your question" > report.txt` and still see progress in the terminal.
 
 Example format (illustrative, not a recorded model response):
 

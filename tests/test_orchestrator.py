@@ -54,13 +54,15 @@ class OrchestratorTests(unittest.TestCase):
         messages = []
         def progress(completed, message):
             messages.append((completed, message))
-            if message.startswith("Security specialist finished."):
+            if "Security: finished" in message:
                 security_finished.set()
         self.assertEqual(self.workflow.run("question", progress=progress), report())
-        self.assertEqual([completed for completed, _ in messages], [0, 1, 2, 3, 3, 4])
-        self.assertIn("Security specialist finished.", messages[2][1])
-        self.assertIn("Technical specialist is still running.", messages[2][1])
-        self.assertIn("Technical specialist finished.", messages[3][1])
+        self.assertIn((1, "Technical: starting | Security: starting"), messages)
+        self.assertTrue(any("Technical: working" in message for _, message in messages))
+        self.assertTrue(any("Security: working" in message for _, message in messages))
+        self.assertTrue(any("Technical: working | Security: finished" in message for _, message in messages))
+        self.assertIn((3, "Technical: finished | Security: finished"), messages)
+        self.assertTrue(all("Planner finished" not in message for count, message in messages if count >= 1))
         self.assertEqual(messages[-1], (4, "Report complete."))
 
     def test_progress_does_not_claim_success_on_failure(self):

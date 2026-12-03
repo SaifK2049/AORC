@@ -1,6 +1,7 @@
 """Coordinate a fixed planner, parallel specialists, and synthesizer workflow."""
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 from typing import Callable
 
 from .agents import Planner, Specialist, Synthesizer
@@ -24,30 +25,36 @@ class Orchestrator:
             raise ValueError("Please provide a non-empty business question.")
         update(0, "Planner is analyzing the question and assigning tasks.")
         plan = Plan.model_validate(self.planner.plan(question))
-        update(1, "Planner finished; technical and security specialists are starting in parallel.")
+        statuses = {"technical": "starting", "security": "starting"}
+        status_lock = Lock()
+
+        def specialist_status(domain: str, status: str) -> None:
+            with status_lock:
+                statuses[domain] = status
+                completed = 1 + sum(value == "finished" for value in statuses.values())
+                update(completed, f"Technical: {statuses['technical']} | Security: {statuses['security']}")
+
+        def analyze(domain: str, specialist: Specialist, task: str) -> Analysis:
+            specialist_status(domain, "working")
+            try:
+                result = Analysis.model_validate(specialist.analyze(question, task))
+                if result.domain != domain:
+                    raise ValueError("A specialist returned an unexpected domain.")
+            except Exception:
+                specialist_status(domain, "failed")
+                raise
+            specialist_status(domain, "finished")
+            return result
+
+        update(1, "Technical: starting | Security: starting")
         with ThreadPoolExecutor(max_workers=2) as executor:
-            technical_future = executor.submit(self.technical.analyze, question, plan.technical_task)
-            security_future = executor.submit(self.security.analyze, question, plan.security_task)
-            domains = {technical_future: "technical", security_future: "security"}
-            results: dict[str, Analysis] = {}
-            for future in as_completed(domains):
-                domain = domains[future]
-                try:
-                    result = Analysis.model_validate(future.result())
-                    if result.domain != domain:
-                        raise ValueError("A specialist returned an unexpected domain.")
-                except Exception:
-                    update(1 + len(results), f"{domain.capitalize()} specialist failed; waiting for any other running specialist to finish.")
-                    raise
-                results[domain] = result
-                remaining = set(domains.values()) - results.keys()
-                message = f"{domain.capitalize()} specialist finished."
-                if remaining:
-                    message += f" {next(iter(remaining)).capitalize()} specialist is still running."
-                update(1 + len(results), message)
+            technical_future = executor.submit(analyze, "technical", self.technical, plan.technical_task)
+            security_future = executor.submit(analyze, "security", self.security, plan.security_task)
+            technical = technical_future.result()
+            security = security_future.result()
         update(3, "Synthesizer is preparing the final report.")
         report = Report.model_validate(self.synthesizer.synthesize(
-            question, results["technical"], results["security"]
+            question, technical, security
         ))
         update(4, "Report complete.")
         return report
