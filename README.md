@@ -23,6 +23,14 @@ The application reads shell environment variables; it does not automatically loa
 aorc "We want to introduce an internal AI assistant for document review. What risks should we consider?"
 ```
 
+To show the configured model and token counts reported by the provider for this run, add `--usage`:
+
+```sh
+aorc --usage "What are the risks of an internal AI document-review assistant?"
+```
+
+Usage is written to standard error. Counts cover responses for which the provider returned usage; failed requests and retries may be absent, so check the provider's usage dashboard for total spend. This is not a cost estimate.
+
 If the shell cannot find `aorc`, activate the project virtual environment (`source .venv/bin/activate`) or run `.venv/bin/aorc` from the project directory. Make sure you are running the current checkout rather than a different installed copy.
 
 The CLI shows the number of agent calls completed, the current stage, and elapsed time. Each specialist is shown as starting, working, finished, or failed. Working means the specialist call is in progress; it does not expose progress inside the model. While an agent is waiting, the status repeats every 10 seconds. The count reports completed work, not an estimate of remaining time; API retries may make a stage take longer. Progress is written to standard error; the final report is written to standard output, so you can save it with `aorc "Your question" > report.txt` and still see progress in the terminal.
@@ -72,9 +80,11 @@ sequenceDiagram
     O-->>User: Four report sections
 ```
 
-The four roles use the same injected model client with different instructions. The orchestrator is not an agent and controls all handoffs. Pydantic contracts validate the plan, specialist domains, findings and report. Agents cannot directly call each other or external tools. There is no database, frontend or persistent memory.
+The four roles use the same injected model client with different instructions in `src/aorc/agents_prompts.py`. The orchestrator is not an agent and controls all handoffs. Pydantic contracts validate the plan, specialist domains, findings and report. Agents cannot directly call each other or external tools. There is no database, frontend or persistent memory. The OpenAI SDK handles model requests and structured outputs; Pydantic defines and validates the handoff contracts. No agent framework is needed for this fixed workflow.
 
-A successful run makes four model requests. The OpenAI client uses a 30-second per-request timeout and at most two retries for transient errors; API latency and cost vary. Invalid input, invalid outputs, model errors, and specialist failures stop the run; no partial report is presented as complete. The model and prompts cannot guarantee factual accuracy, regulatory applicability or resistance to every malicious input. Concurrent calls may finish before an error from the other specialist is returned.
+A successful run makes four model requests. The OpenAI client uses a 30-second per-request timeout and at most two retries for transient errors; API latency and cost vary. Invalid input, invalid outputs, model errors, and specialist failures stop the run; no partial report is presented as complete. The CLI distinguishes common authentication, access, model, timeout, connection and structured-response errors without printing provider error bodies. Concurrent calls may finish before an error from the other specialist is returned.
+
+LLM outputs are nondeterministic: validation checks shape and required fields, not correctness. A synthesizer may still miss duplicates, present conflicting mitigations, or make unsupported claims; human review is necessary. A prior manual evaluation found duplicate risks and incompatible logging recommendations in the same report. The prompts now explicitly address both cases, but cannot guarantee the result. Specialist domains are guided by prompts and validated labels, not guaranteed topic boundaries; requested adoption risks can be missed. Do not treat the output as a compliance determination or as resistant to every malicious input.
 
 ## Tests
 
@@ -86,6 +96,25 @@ python -m unittest discover -s tests -v
 
 The suite covers validation, routing, parallel execution, a full fake-client workflow, specialist and final-report failures, malformed model output, and bounded timeout retries. A live smoke test requires a valid key and model access; no live result is claimed here.
 
+To manually assess the two repeatable overlap and contradiction examples with a real model, run:
+
+```sh
+python scripts/evaluate_synthesis.py
+```
+
+This makes two live API calls and may incur charges. Compare each output with its printed review criteria; the script does not automatically judge semantic quality. The controlled examples are in `tests/fixtures/synthesis_cases.json`. Offline tests verify that their inputs reach the synthesizer; they do not prove an LLM will reason correctly.
+
+To run the same checks as CI, install the development dependency and run:
+
+```sh
+python -m pip install -e '.[dev]'
+ruff check src tests scripts
+ruff format --check src tests scripts
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions runs these checks on Linux and requires no API key.
+
 ## AI use and requirements
 
-The initial skeleton and subsequent implementation were created with assistance from OpenAI Codex. The original challenge brief was not available alongside this project; the architecture and scope are based on the provided design proposal and should be checked against the actual submission instructions.
+The initial skeleton and subsequent implementation were created with assistance from OpenAI Codex. The design follows the supplied challenge brief: a simple CLI coordinates a planner, two domain specialists, and a synthesizer. The choice of parallel specialists and a framework-free orchestration is a design decision rather than a requirement.

@@ -3,7 +3,7 @@
 import json
 from typing import Protocol
 
-from .Agents_prompts import PLANNER_PROMPT, SYNTHESIZER_PROMPT, specialist_prompt
+from .agents_prompts import PLANNER_PROMPT, SYNTHESIZER_PROMPT, specialist_prompt
 from .llm import LLMClient
 from .models import Analysis, Domain, Plan, Report
 
@@ -17,7 +17,9 @@ class Specialist(Protocol):
 
 
 class Synthesizer(Protocol):
-    def synthesize(self, question: str, technical: Analysis, security: Analysis) -> Report: ...
+    def synthesize(
+        self, question: str, technical: Analysis, security: Analysis
+    ) -> Report: ...
 
 
 class PlannerAgent:
@@ -27,7 +29,8 @@ class PlannerAgent:
     def plan(self, question: str) -> Plan:
         return self.llm.generate(
             PLANNER_PROMPT,
-            question, Plan,
+            question,
+            Plan,
         )
 
 
@@ -38,7 +41,8 @@ class SpecialistAgent:
     def analyze(self, question: str, task: str) -> Analysis:
         return self.llm.generate(
             specialist_prompt(self.domain),
-            json.dumps({"question": question, "task": task}), Analysis,
+            json.dumps({"question": question, "task": task}),
+            Analysis,
         )
 
 
@@ -46,9 +50,17 @@ class SynthesizerAgent:
     def __init__(self, llm: LLMClient):
         self.llm = llm
 
-    def synthesize(self, question: str, technical: Analysis, security: Analysis) -> Report:
+    def synthesize(
+        self, question: str, technical: Analysis, security: Analysis
+    ) -> Report:
         return self.llm.generate(
             SYNTHESIZER_PROMPT,
-            json.dumps({"question": question, "technical": technical.model_dump(),
-                        "security": security.model_dump()}), Report,
+            json.dumps(
+                {
+                    "question": question,
+                    "technical": technical.model_dump(),
+                    "security": security.model_dump(),
+                }
+            ),
+            Report,
         )

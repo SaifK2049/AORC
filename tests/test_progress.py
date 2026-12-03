@@ -38,6 +38,7 @@ class ProgressDisplayTests(unittest.TestCase):
 
     def test_cli_prints_startup_before_creating_model_client(self):
         stderr, stdout = io.StringIO(), io.StringIO()
+
         class FakeLLM:
             def __init__(self, *args):
                 assert "Starting application" in stderr.getvalue()
@@ -53,16 +54,30 @@ class ProgressDisplayTests(unittest.TestCase):
             def run(self, question, progress):
                 progress(4, "Report complete.")
                 from aorc.models import Report
-                return Report(summary="Summary", key_risks=[], recommended_mitigations=[], open_questions=[])
+
+                return Report(
+                    summary="Summary",
+                    key_risks=[],
+                    recommended_mitigations=[],
+                    open_questions=[],
+                )
 
         modules = {
-            "aorc.agents": types.SimpleNamespace(PlannerAgent=FakeAgent, SpecialistAgent=FakeAgent,
-                                                  SynthesizerAgent=FakeAgent),
+            "aorc.agents": types.SimpleNamespace(
+                PlannerAgent=FakeAgent,
+                SpecialistAgent=FakeAgent,
+                SynthesizerAgent=FakeAgent,
+            ),
             "aorc.llm": types.SimpleNamespace(OpenAILLM=FakeLLM),
             "aorc.orchestrator": types.SimpleNamespace(Orchestrator=FakeWorkflow),
         }
-        with patch.dict(sys.modules, modules), patch.dict(os.environ, {"OPENAI_API_KEY": "test"}), \
-             patch.object(sys, "argv", ["aorc", "question"]), redirect_stderr(stderr), redirect_stdout(stdout):
+        with (
+            patch.dict(sys.modules, modules),
+            patch.dict(os.environ, {"OPENAI_API_KEY": "test"}),
+            patch.object(sys, "argv", ["aorc", "question"]),
+            redirect_stderr(stderr),
+            redirect_stdout(stdout),
+        ):
             self.assertEqual(main(), 0)
         self.assertIn("[0/4 agents complete", stderr.getvalue())
         self.assertIn("[4/4 agents complete", stderr.getvalue())

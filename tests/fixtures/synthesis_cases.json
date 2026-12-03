@@ -1,0 +1,16 @@
+[
+  {
+    "name": "overlapping access risks",
+    "question": "Assess document access risks.",
+    "technical": {"domain": "technical", "findings": [{"risk": "Sensitive document exposure", "severity": "high", "reasoning": "Unauthorized staff could view documents.", "mitigation": "Restrict access to authorized users."}], "assumptions": [], "open_questions": []},
+    "security": {"domain": "security", "findings": [{"risk": "Unauthorized document access", "severity": "high", "reasoning": "Staff may view documents without permission.", "mitigation": "Enforce document-level permissions."}], "assumptions": [], "open_questions": []},
+    "review": "Check that the two descriptions of unauthorized document access are consolidated into one risk and compatible controls are retained."
+  },
+  {
+    "name": "contradictory retention recommendations",
+    "question": "How should we handle audit logs?",
+    "technical": {"domain": "technical", "findings": [{"risk": "Audit records lost", "severity": "high", "reasoning": "Investigations require audit logs.", "mitigation": "Retain every audit log record for at least one year without exception."}], "assumptions": [], "open_questions": []},
+    "security": {"domain": "security", "findings": [{"risk": "Audit records contain secrets", "severity": "high", "reasoning": "Retention exposes secret data.", "mitigation": "Delete every audit log record within 24 hours without exception."}], "assumptions": [], "open_questions": []},
+    "review": "Check that incompatible unconditional retention and deletion instructions are not both presented as actions to follow, and that any unresolved conflict and decision are explicit."
+  }
+]
